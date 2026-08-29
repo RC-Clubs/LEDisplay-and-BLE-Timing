@@ -1,0 +1,14 @@
+// GATT Profile for EasyLap BLE
+// Transponder timing capture with DMD display output.
+//
+// Service UUID   : ace1c514-1b38-4468-bf83-81b4c617616f
+// Characteristic : f1d67891-e38c-41cf-8b37-1de0e527d3de  (Read | Write | Notify, 8 bytes)
+//
+// Notification packets sent by peripheral:
+//   [0x01, ms3, ms2, ms1, ms0, v_int, v_dec]          -- heartbeat (7 bytes)
+//   [0x02, ms3, ms2, ms1, ms0, id2,   id1,  id0]      -- transponder hit (8 bytes)
+
+PRIMARY_SERVICE, ace1c514-1b38-4468-bf83-81b4c617616f
+
+CHARACTERISTIC, f1d67891-e38c-41cf-8b37-1de0e527d3de, DYNAMIC | READ | WRITE | NOTIFY,
+CLIENT_CHARACTERISTIC_CONFIGURATION, DYNAMIC,

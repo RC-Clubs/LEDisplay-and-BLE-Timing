@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HUB75 Pixel Editor</title>
+  <style>
+    :root{
+      --bg:#0a0d10;
+      --panel:#12171b;
+      --panel-2:#171e23;
+      --border:#232b31;
+      --text:#d7e0e4;
+      --text-dim:#7c8992;
+      --cyan:#29e2ff;
+      --green:#33e08a;
+      --blue:#3d7bf0;
+      --danger:#ff5a5f;
+      --mono: "SFMono-Regular", "JetBrains Mono", Consolas, "Courier New", monospace;
+    }
+    *{box-sizing:border-box;}
+    html,body{height:100%;}
+    body{
+      margin:0;
+      background:
+              radial-gradient(ellipse at top, #101820 0%, var(--bg) 55%);
+      color:var(--text);
+      font-family:var(--mono);
+      font-size:13px;
+      letter-spacing:.02em;
+    }
+    .app{display:flex; flex-direction:column; height:100vh;}
+    .topbar{
+      display:flex; align-items:center; justify-content:space-between;
+      padding:10px 18px; border-bottom:1px solid var(--border);
+      background:linear-gradient(180deg, #131a1f, #0e1317);
+    }
+    .brand{font-weight:700; letter-spacing:.12em; text-transform:uppercase; font-size:14px;}
+    .brand .accent{color:var(--cyan); text-shadow:0 0 8px rgba(41,226,255,.5);}
+    .statusdots{display:flex; gap:6px;}
+    .dot{width:8px; height:8px; border-radius:50%; opacity:.85;}
+    .dot.g{background:var(--green); box-shadow:0 0 6px var(--green);}
+    .dot.c{background:var(--cyan); box-shadow:0 0 6px var(--cyan);}
+    .dot.b{background:var(--blue); box-shadow:0 0 6px var(--blue);}
+
+    .layout{flex:1; display:grid; grid-template-columns:230px 1fr 230px; min-height:0;}
+    .panel{
+      background:var(--panel);
+      padding:14px;
+      overflow-y:auto;
+      display:flex; flex-direction:column; gap:16px;
+    }
+    .panel.left{border-right:1px solid var(--border);}
+    .panel.right{border-left:1px solid var(--border);}
+
+    h2{
+      font-size:11px; text-transform:uppercase; letter-spacing:.14em;
+      color:var(--text-dim); margin:0 0 8px 0; font-weight:700;
+      border-bottom:1px dashed var(--border); padding-bottom:6px;
+    }
+    section{display:flex; flex-direction:column; gap:8px;}
+    label{display:flex; flex-direction:column; gap:4px; font-size:11px; color:var(--text-dim);}
+    label.row-inline{flex-direction:row; align-items:center; gap:6px;}
+    .row{display:flex; gap:8px;}
+    .row > label{flex:1;}
+    input[type=number], input[type=text]{
+      background:#0d1215; border:1px solid var(--border); color:var(--text);
+      padding:6px 7px; border-radius:3px; font-family:var(--mono); font-size:12px; width:100%;
+    }
+    select{
+      background:#0d1215; border:1px solid var(--border); color:var(--text);
+      padding:6px 7px; border-radius:3px; font-family:var(--mono); font-size:12px;
+    }
+    button{
+      background:var(--panel-2); color:var(--text); border:1px solid var(--border);
+      padding:7px 10px; border-radius:3px; cursor:pointer; font-family:var(--mono);
+      font-size:11px; text-transform:uppercase; letter-spacing:.08em; font-weight:600;
+      transition:border-color .15s, color .15s;
+    }
+    button:hover{border-color:var(--cyan); color:var(--cyan);}
+    button:active{transform:translateY(1px);}
+    button.primary{border-color:var(--cyan); color:var(--cyan);}
+    .filebtn{
+      position:relative; display:flex; align-items:center; justify-content:center;
+      background:var(--panel-2); border:1px dashed var(--border); border-radius:3px;
+      padding:9px; cursor:pointer; font-size:11px; text-transform:uppercase; letter-spacing:.06em;
+      color:var(--text-dim); text-align:center;
+    }
+    .filebtn:hover{border-color:var(--cyan); color:var(--cyan);}
+    .filebtn input{position:absolute; inset:0; opacity:0; cursor:pointer;}
+    .check{flex-direction:row; align-items:center; gap:6px; font-size:11px; color:var(--text-dim);}
+    .check input{accent-color:var(--cyan);}
+    .radio{flex-direction:row; align-items:center; gap:6px; font-size:11px; color:var(--text-dim);}
+    .radio input{accent-color:var(--cyan);}
+
+    .canvasArea{display:flex; flex-direction:column; min-width:0;}
+    .toolbar{
+      display:flex; align-items:center; gap:8px; padding:10px 14px;
+      border-bottom:1px solid var(--border); background:#0d1216; flex-wrap:wrap;
+    }
+    .tool{min-width:52px;}
+    .tool.active{border-color:var(--green); color:var(--green); box-shadow:0 0 6px rgba(51,224,138,.35) inset;}
+    .sep{width:1px; height:20px; background:var(--border); margin:0 4px;}
+    .toolbar label{color:var(--text-dim);}
+    input[type=range]{accent-color:var(--cyan);}
+
+    .canvasWrap{
+      flex:1; display:flex; align-items:center; justify-content:center;
+      overflow:auto; padding:24px; min-height:0;
+    }
+    .bezel{
+      background:#000; border-radius:8px; padding:14px;
+      box-shadow: 0 0 0 1px #24313a, 0 0 40px rgba(41,226,255,.06), inset 0 0 20px rgba(0,0,0,.8);
+      position:relative;
+    }
+    .bezel::before, .bezel::after{
+      content:""; position:absolute; width:5px; height:5px; border-radius:50%;
+      background:#2b3840; top:6px; left:6px; box-shadow: 210px 0 0 #2b3840;
+    }
+    .bezel::after{ top:auto; bottom:6px; box-shadow: 210px 0 0 #2b3840; }
+    canvas{display:block; image-rendering:pixelated; cursor:crosshair;}
+    .dims{
+      text-align:center; padding:8px; color:var(--text-dim); font-size:11px;
+      border-top:1px solid var(--border); letter-spacing:.06em;
+    }
+
+    .palette{display:flex; flex-direction:column; gap:6px; max-height:340px; overflow-y:auto;}
+    .palrow{
+      display:flex; align-items:center; gap:6px; padding:5px; border:1px solid transparent;
+      border-radius:3px; cursor:pointer;
+    }
+    .palrow:hover{background:var(--panel-2);}
+    .palrow.active{border-color:var(--cyan); background:rgba(41,226,255,.06);}
+    .palrow input[type=color]{
+      width:26px; height:26px; border:1px solid var(--border); border-radius:3px; padding:0;
+      background:none; cursor:pointer;
+    }
+    .palname{flex:1; min-width:0;}
+    .paldel{
+      background:none; border:1px solid var(--border); color:var(--text-dim);
+      width:22px; height:22px; padding:0; line-height:1; font-size:14px;
+    }
+    .paldel:hover{border-color:var(--danger); color:var(--danger);}
+    .hint{font-size:10.5px; color:var(--text-dim); line-height:1.5; margin-top:4px;}
+  </style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">HUB75 <span class="accent">PIXEL</span> EDITOR</div>
+    <div class="statusdots"><span class="dot g"></span><span class="dot c"></span><span class="dot b"></span></div>
+  </header>
+
+  <div class="layout">
+    <aside class="panel left">
+      <section>
+        <h2>Canvas</h2>
+        <label>Preset
+          <select id="presetSel">
+            <option value="64x32">64 × 32</option>
+            <option value="64x64">64 × 64</option>
+            <option value="32x32">32 × 32</option>
+            <option value="84x84">84 × 84</option>
+            <option value="custom" selected>Custom</option>
+          </select>
+        </label>
+        <div class="row">
+          <label>W <input id="wInput" type="number" value="64" min="1" max="256"></label>
+          <label>H <input id="hInput" type="number" value="32" min="1" max="256"></label>
+        </div>
+        <div class="row">
+          <button id="newBtn">New / Resize</button>
+          <button id="clearBtn">Clear</button>
+        </div>
+        <div class="hint">Resize preserves existing pixels (top-left anchored). Clear wipes to color #1 in the palette.</div>
+      </section>
+
+      <section>
+        <h2>Text</h2>
+        <label>String <input id="textInput" type="text" placeholder="TASSIE MINI-Z"></label>
+        <div class="row">
+          <label>Height px <input id="textHeightInput" type="number" value="7" min="3" max="64"></label>
+          <label>Weight
+            <select id="textFontSelect">
+              <option value="monospace">Mono</option>
+              <option value="sans-serif" selected>Sans</option>
+              <option value="serif">Serif</option>
+            </select>
+          </label>
+        </div>
+        <div class="row">
+          <label class="check"><input type="checkbox" id="textBoldChk" checked>Bold</label>
+          <label>Threshold <input id="textThresholdInput" type="range" min="10" max="240" value="100"></label>
+        </div>
+        <canvas id="textPreviewCanvas" width="200" height="40" style="width:100%; background:#05070a; border:1px solid var(--border); border-radius:3px;"></canvas>
+        <div class="hint">Select the Text tool above, then hover the canvas for a live ghost preview and click to stamp it in the active color. Adjust height/weight/threshold to fit your panel — text renders at true pixel size, no scaling.</div>
+      </section>
+
+      <section>
+        <h2>Import</h2>
+        <label class="filebtn">Load .h file
+          <input type="file" id="loadHInput" accept=".h,.hpp,.txt,text/plain">
+        </label>
+        <label class="filebtn">Load PNG / image
+          <input type="file" id="loadPngInput" accept="image/*">
+        </label>
+        <label class="check"><input type="checkbox" id="extendPaletteChk">Extend palette with exact image colors</label>
+        <div class="hint">Images are scaled to the current canvas size. Leave "extend palette" off to snap colors to your existing palette; turn it on to import exact colors (capped at 64 total).</div>
+      </section>
+
+      <section>
+        <h2>Export</h2>
+        <label>Variable name <input id="varNameInput" type="text" value="panel_image"></label>
+        <label>Guard prefix <input id="guardInput" type="text" value="PICODMD"></label>
+        <div class="row">
+          <label class="radio"><input type="radio" name="exportMode" value="named" checked>Named</label>
+          <label class="radio"><input type="radio" name="exportMode" value="raw">Raw RGB</label>
+        </div>
+        <div class="hint">"Named" writes macro names (matches your existing project headers — you keep the #defines elsewhere). "Raw RGB" writes literal {R,G,B} triplets, no macros needed.</div>
+        <button id="saveHBtn" class="primary">Save .h file</button>
+        <div class="row">
+          <label>PNG scale <input id="pngScaleInput" type="number" value="8" min="1" max="32"></label>
+        </div>
+        <button id="savePngBtn">Save PNG</button>
+      </section>
+    </aside>
+
+    <main class="canvasArea">
+      <div class="toolbar">
+        <button class="tool active" data-tool="pencil">Pen</button>
+        <button class="tool" data-tool="fill">Fill</button>
+        <button class="tool" data-tool="eyedrop">Pick</button>
+        <button class="tool" data-tool="eraser">Erase</button>
+        <button class="tool" data-tool="text">Text</button>
+        <button id="undoBtn">Undo</button>
+        <span class="sep"></span>
+        <label class="row-inline">Zoom <input id="zoomInput" type="range" min="2" max="24" value="10"></label>
+        <label class="check"><input type="checkbox" id="gridChk" checked>Grid</label>
+        <label class="check"><input type="checkbox" id="ledChk">LED look</label>
+      </div>
+      <div class="canvasWrap">
+        <div class="bezel">
+          <canvas id="pixelCanvas"></canvas>
+        </div>
+      </div>
+      <div class="dims" id="dimsLabel"></div>
+    </main>
+
+    <aside class="panel right">
+      <h2>Palette</h2>
+      <div id="paletteList" class="palette"></div>
+      <button id="addColorBtn">+ Add color</button>
+      <div class="hint">Click a swatch to pick it as the active color. Edit the hex to recolor every pixel using that name at once — same as changing a macro's #define. Names become C macro tokens, so they're auto-uppercased.</div>
+    </aside>
+  </div>
+</div>
+
+<script>
+  // ---------- state ----------
+  let W = 64, H = 32;
+  // Default palette: common HUB75 colors at 6-bit (0-63) per-channel depth,
+  // scaled to 8-bit hex (v*255/63) — matches the resolution most HUB75
+  // BCM/PWM drivers actually output, so these hit real, distinct panel colors
+  // rather than arbitrary 8-bit values that get rounded down anyway.
+  let palette = [
+    {name:'BLACK',    hex:'#000000'}, // 0,0,0
+    {name:'WHITE',    hex:'#ffffff'}, // 63,63,63
+    {name:'RED',      hex:'#ff0000'}, // 63,0,0
+    {name:'GREEN',    hex:'#00ff00'}, // 0,63,0
+    {name:'BLUE',     hex:'#0000ff'}, // 0,0,63
+    {name:'YELLOW',   hex:'#ffff00'}, // 63,63,0
+    {name:'CYAN',     hex:'#00ffff'}, // 0,63,63
+    {name:'MAGENTA',  hex:'#ff00ff'}, // 63,0,63
+    {name:'ORANGE',   hex:'#ff8200'}, // 63,32,0
+    {name:'PURPLE',   hex:'#8200ff'}, // 32,0,63
+    {name:'PINK',     hex:'#ff0082'}, // 63,0,32
+    {name:'LIME',     hex:'#82ff00'}, // 32,63,0
+    {name:'SKYBLUE',  hex:'#0082ff'}, // 0,32,63
+    {name:'SPRING',   hex:'#00ff82'}, // 0,63,32
+    {name:'AMBER',    hex:'#ffc200'}, // 63,48,0
+    {name:'GRAY',     hex:'#828282'}, // 32,32,32
+    {name:'DIMRED',   hex:'#820000'}, // 32,0,0
+    {name:'DIMGREEN', hex:'#008200'}, // 0,32,0
+    {name:'DIMBLUE',  hex:'#000082'}, // 0,0,32
+  ];
+  let cells = new Array(W*H).fill(0);
+  let activeIdx = 2;
+  let tool = 'pencil';
+  let zoom = 10;
+  let showGrid = true;
+  let ledLook = false;
+  let history = [];
+  let isPainting = false;
+  let lastCell = null;
+  let textBitmap = null;   // {w,h,onCells:[[dx,dy],...]} — trimmed bounding box of rendered text
+  let textHoverPos = null; // {x,y} grid cell currently under the cursor while the text tool is active
+
+  const canvas = document.getElementById('pixelCanvas');
+  const ctx = canvas.getContext('2d');
+  const paletteListEl = document.getElementById('paletteList');
+  const dimsLabel = document.getElementById('dimsLabel');
+  const wInput = document.getElementById('wInput');
+  const hInput = document.getElementById('hInput');
+  const presetSel = document.getElementById('presetSel');
+  const varNameInput = document.getElementById('varNameInput');
+  const guardInput = document.getElementById('guardInput');
+  const extendPaletteChk = document.getElementById('extendPaletteChk');
+  const zoomInput = document.getElementById('zoomInput');
+  const gridChk = document.getElementById('gridChk');
+  const ledChk = document.getElementById('ledChk');
+  const textInput = document.getElementById('textInput');
+  const textHeightInput = document.getElementById('textHeightInput');
+  const textFontSelect = document.getElementById('textFontSelect');
+  const textBoldChk = document.getElementById('textBoldChk');
+  const textThresholdInput = document.getElementById('textThresholdInput');
+  const textPreviewCanvas = document.getElementById('textPreviewCanvas');
+
+  // ---------- helpers ----------
+  function idx(x,y){ return y*W+x; }
+  function clamp(v,lo,hi){ return Math.max(lo, Math.min(hi, v)); }
+  function hexToRgb(hex){
+    const h = hex.replace('#','');
+    return [parseInt(h.substring(0,2),16), parseInt(h.substring(2,4),16), parseInt(h.substring(4,6),16)];
+  }
+  function rgbToHex(r,g,b){
+    const c = v => clamp(v,0,255).toString(16).padStart(2,'0');
+    return '#'+c(r)+c(g)+c(b);
+  }
+  function randomHex(){
+    const h = Math.floor(Math.random()*360);
+    const rgb = hslToRgb(h/360, 0.65, 0.55);
+    return rgbToHex(rgb[0],rgb[1],rgb[2]);
+  }
+  function hslToRgb(h,s,l){
+    let r,g,b;
+    if(s===0){ r=g=b=l; } else {
+      const hue2rgb=(p,q,t)=>{ if(t<0)t+=1; if(t>1)t-=1; if(t<1/6)return p+(q-p)*6*t; if(t<1/2)return q; if(t<2/3)return p+(q-p)*(2/3-t)*6; return p; };
+      const q = l<0.5 ? l*(1+s) : l+s-l*s;
+      const p = 2*l-q;
+      r=hue2rgb(p,q,h+1/3); g=hue2rgb(p,q,h); b=hue2rgb(p,q,h-1/3);
+    }
+    return [Math.round(r*255), Math.round(g*255), Math.round(b*255)];
+  }
+  function sanitizeName(s){
+    let n = (s||'').toUpperCase().replace(/[^A-Z0-9_]/g,'_');
+    if(/^[0-9]/.test(n)) n = '_'+n;
+    return n || 'COLOR';
+  }
+  function sanitizeIdent(s){
+    let n = (s||'').replace(/[^A-Za-z0-9_]/g,'_');
+    if(/^[0-9]/.test(n)) n = '_'+n;
+    return n;
+  }
+  function downloadText(content, filename){
+    const blob = new Blob([content], {type:'text/plain'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = filename; a.click();
+    URL.revokeObjectURL(url);
+  }
+  function updateDimsLabel(){
+    dimsLabel.textContent = `${W} × ${H} px  •  ${W*H*3} bytes  •  ${palette.length} colors`;
+  }
+
+  // ---------- history ----------
+  function pushHistory(){
+    history.push(cells.slice());
+    if(history.length > 40) history.shift();
+  }
+  function undo(){
+    if(history.length){ cells = history.pop(); render(); }
+  }
+
+  // ---------- drawing ----------
+  function setPixel(x,y,pIdx){
+    if(x<0||y<0||x>=W||y>=H) return;
+    cells[idx(x,y)] = pIdx;
+  }
+  function floodFill(x,y,newIdx){
+    const target = cells[idx(x,y)];
+    if(target === newIdx) return;
+    const stack = [[x,y]];
+    while(stack.length){
+      const [cx,cy] = stack.pop();
+      if(cx<0||cy<0||cx>=W||cy>=H) continue;
+      if(cells[idx(cx,cy)] !== target) continue;
+      cells[idx(cx,cy)] = newIdx;
+      stack.push([cx+1,cy],[cx-1,cy],[cx,cy+1],[cx,cy-1]);
+    }
+  }
+
+  function render(){
+    canvas.width = W*zoom;
+    canvas.height = H*zoom;
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    if(ledLook){ ctx.fillStyle = '#05070a'; ctx.fillRect(0,0,canvas.width,canvas.height); }
+    for(let y=0;y<H;y++){
+      for(let x=0;x<W;x++){
+        const p = palette[cells[idx(x,y)]];
+        if(ledLook){
+          const cx = x*zoom+zoom/2, cy = y*zoom+zoom/2, r = zoom*0.38;
+          if(p.name !== 'BLACK'){
+            const grad = ctx.createRadialGradient(cx,cy,0,cx,cy,r*1.7);
+            grad.addColorStop(0, p.hex);
+            grad.addColorStop(1, p.hex+'00');
+            ctx.fillStyle = grad;
+            ctx.beginPath(); ctx.arc(cx,cy,r*1.7,0,Math.PI*2); ctx.fill();
+          }
+          ctx.fillStyle = p.hex;
+          ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2); ctx.fill();
+        } else {
+          ctx.fillStyle = p.hex;
+          ctx.fillRect(x*zoom, y*zoom, zoom, zoom);
+        }
+      }
+    }
+    if(showGrid && !ledLook){
+      ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+      ctx.lineWidth = 1;
+      for(let x=0;x<=W;x++){ ctx.beginPath(); ctx.moveTo(x*zoom+0.5,0); ctx.lineTo(x*zoom+0.5,H*zoom); ctx.stroke(); }
+      for(let y=0;y<=H;y++){ ctx.beginPath(); ctx.moveTo(0,y*zoom+0.5); ctx.lineTo(W*zoom,y*zoom+0.5); ctx.stroke(); }
+    }
+    if(tool==='text' && textHoverPos && textBitmap && textBitmap.onCells.length){
+      ctx.globalAlpha = 0.55;
+      ctx.fillStyle = palette[activeIdx].hex;
+      textBitmap.onCells.forEach(([dx,dy])=>{
+        const gx = textHoverPos.x+dx, gy = textHoverPos.y+dy;
+        if(gx>=0 && gy>=0 && gx<W && gy<H) ctx.fillRect(gx*zoom, gy*zoom, zoom, zoom);
+      });
+      ctx.globalAlpha = 1;
+    }
+    updateDimsLabel();
+  }
+
+  function renderPalette(){
+    paletteListEl.innerHTML = '';
+    palette.forEach((p,i)=>{
+      const row = document.createElement('div');
+      row.className = 'palrow' + (i===activeIdx ? ' active' : '');
+
+      const sw = document.createElement('input');
+      sw.type = 'color'; sw.value = p.hex;
+      sw.addEventListener('input', ()=>{ p.hex = sw.value; render(); });
+
+      const nameInp = document.createElement('input');
+      nameInp.type = 'text'; nameInp.value = p.name; nameInp.className = 'palname';
+      nameInp.addEventListener('click', e=>e.stopPropagation());
+      nameInp.addEventListener('change', ()=>{ p.name = sanitizeName(nameInp.value); nameInp.value = p.name; });
+
+      const del = document.createElement('button');
+      del.textContent = '×'; del.className = 'paldel'; del.title = 'Remove color';
+      del.addEventListener('click', e=>{ e.stopPropagation(); removeColor(i); });
+
+      row.addEventListener('click', ()=>{ activeIdx = i; renderPalette(); });
+      row.append(sw, nameInp, del);
+      paletteListEl.appendChild(row);
+    });
+    drawTextPreview();
+  }
+
+  // ---------- text tool ----------
+  function computeTextBitmap(){
+    const str = textInput.value;
+    const pxHeight = clamp(parseInt(textHeightInput.value,10)||7, 3, 64);
+    const fontFamily = textFontSelect.value;
+    const bold = textBoldChk.checked;
+    const threshold = clamp(parseInt(textThresholdInput.value,10)||100, 1, 254);
+
+    if(!str){ textBitmap = {w:0,h:0,onCells:[]}; drawTextPreview(); return; }
+
+    const fontSpec = `${bold ? 'bold ' : ''}${pxHeight}px ${fontFamily}`;
+    const measure = document.createElement('canvas').getContext('2d');
+    measure.font = fontSpec;
+    const w = Math.max(1, Math.ceil(measure.measureText(str).width) + 4);
+    const h = Math.ceil(pxHeight*1.6) + 4;
+
+    const off = document.createElement('canvas');
+    off.width = w; off.height = h;
+    const octx = off.getContext('2d');
+    octx.fillStyle = '#000'; octx.fillRect(0,0,w,h);
+    octx.fillStyle = '#fff';
+    octx.font = fontSpec;
+    octx.textBaseline = 'top';
+    octx.fillText(str, 2, 2);
+    const data = octx.getImageData(0,0,w,h).data;
+
+    let minX=w, maxX=-1, minY=h, maxY=-1;
+    const on = [];
+    for(let yy=0; yy<h; yy++){
+      for(let xx=0; xx<w; xx++){
+        const brightness = data[(yy*w+xx)*4];
+        if(brightness > threshold){
+          on.push([xx,yy]);
+          if(xx<minX) minX=xx; if(xx>maxX) maxX=xx;
+          if(yy<minY) minY=yy; if(yy>maxY) maxY=yy;
+        }
+      }
+    }
+    if(maxX<0){ textBitmap = {w:0,h:0,onCells:[]}; drawTextPreview(); return; }
+
+    const onCells = on.map(([xx,yy])=>[xx-minX, yy-minY]);
+    textBitmap = {w:maxX-minX+1, h:maxY-minY+1, onCells};
+    drawTextPreview();
+    if(tool==='text') render();
+  }
+
+  function drawTextPreview(){
+    const pctx = textPreviewCanvas.getContext('2d');
+    if(!textBitmap || textBitmap.w===0){
+      pctx.clearRect(0,0,textPreviewCanvas.width,textPreviewCanvas.height);
+      return;
+    }
+    const s = Math.max(1, Math.min(8, Math.floor(200/textBitmap.w)));
+    textPreviewCanvas.width = textBitmap.w*s + 2;
+    textPreviewCanvas.height = textBitmap.h*s + 2;
+    pctx.fillStyle = '#05070a';
+    pctx.fillRect(0,0,textPreviewCanvas.width,textPreviewCanvas.height);
+    pctx.fillStyle = palette[activeIdx] ? palette[activeIdx].hex : '#ff0000';
+    textBitmap.onCells.forEach(([dx,dy])=> pctx.fillRect(dx*s+1, dy*s+1, s, s));
+  }
+
+  [textInput, textHeightInput, textThresholdInput].forEach(el=>{
+    el.addEventListener('input', computeTextBitmap);
+  });
+  [textFontSelect, textBoldChk].forEach(el=>{
+    el.addEventListener('change', computeTextBitmap);
+  });
+
+  function removeColor(i){
+    if(palette.length <= 1){ alert("Can't remove the last color."); return; }
+    pushHistory();
+    for(let k=0;k<cells.length;k++){
+      if(cells[k] === i) cells[k] = 0;
+      else if(cells[k] > i) cells[k] -= 1;
+    }
+    palette.splice(i,1);
+    if(activeIdx >= palette.length) activeIdx = palette.length-1;
+    render(); renderPalette();
+  }
+
+  // ---------- canvas geometry / tools ----------
+  function cellFromEvent(e){
+    const rect = canvas.getBoundingClientRect();
+    const x = clamp(Math.floor((e.clientX-rect.left)/zoom), 0, W-1);
+    const y = clamp(Math.floor((e.clientY-rect.top)/zoom), 0, H-1);
+    return {x,y};
+  }
+  function paintAt(x,y){
+    if(lastCell && lastCell.x===x && lastCell.y===y) return;
+    lastCell = {x,y};
+    if(tool==='pencil') setPixel(x,y,activeIdx);
+    else if(tool==='eraser') setPixel(x,y,0);
+    render();
+  }
+  canvas.addEventListener('pointerdown', e=>{
+    const {x,y} = cellFromEvent(e);
+    if(tool==='eyedrop'){ activeIdx = cells[idx(x,y)]; renderPalette(); return; }
+    if(tool==='text'){
+      if(!textBitmap || !textBitmap.onCells.length) return;
+      pushHistory();
+      textBitmap.onCells.forEach(([dx,dy])=> setPixel(x+dx, y+dy, activeIdx));
+      render();
+      return;
+    }
+    pushHistory();
+    if(tool==='fill'){ floodFill(x,y,activeIdx); render(); return; }
+    isPainting = true; lastCell = null;
+    paintAt(x,y);
+  });
+  canvas.addEventListener('pointermove', e=>{
+    if(tool==='text'){ textHoverPos = cellFromEvent(e); render(); return; }
+    if(!isPainting || tool==='fill') return;
+    const {x,y} = cellFromEvent(e);
+    paintAt(x,y);
+  });
+  window.addEventListener('pointerup', ()=>{ isPainting=false; lastCell=null; });
+  canvas.addEventListener('pointerleave', ()=>{
+    if(tool==='text'){ textHoverPos=null; render(); }
+  });
+
+  document.querySelectorAll('.tool').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      document.querySelectorAll('.tool').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      tool = btn.dataset.tool;
+      if(tool==='text'){ textHoverPos=null; if(!textBitmap) computeTextBitmap(); }
+      render();
+    });
+  });
+  document.getElementById('undoBtn').addEventListener('click', undo);
+  document.getElementById('addColorBtn').addEventListener('click', ()=>{
+    palette.push({name: sanitizeName('COLOR'+palette.length), hex: randomHex()});
+    activeIdx = palette.length-1;
+    renderPalette();
+  });
+
+  zoomInput.addEventListener('input', ()=>{ zoom = parseInt(zoomInput.value,10); render(); });
+  gridChk.addEventListener('change', ()=>{ showGrid = gridChk.checked; render(); });
+  ledChk.addEventListener('change', ()=>{ ledLook = ledChk.checked; render(); });
+
+  // ---------- new / resize ----------
+  presetSel.addEventListener('change', ()=>{
+    if(presetSel.value === 'custom') return;
+    const [pw,ph] = presetSel.value.split('x').map(Number);
+    wInput.value = pw; hInput.value = ph;
+  });
+  document.getElementById('newBtn').addEventListener('click', ()=>{
+    const newW = clamp(parseInt(wInput.value,10)||W, 1, 256);
+    const newH = clamp(parseInt(hInput.value,10)||H, 1, 256);
+    const old = cells, oldW = W, oldH = H;
+    W = newW; H = newH;
+    cells = new Array(W*H).fill(0);
+    for(let y=0;y<Math.min(oldH,H);y++)
+      for(let x=0;x<Math.min(oldW,W);x++)
+        cells[y*W+x] = old[y*oldW+x];
+    history = [];
+    render(); updateDimsLabel();
+  });
+  document.getElementById('clearBtn').addEventListener('click', ()=>{
+    pushHistory();
+    cells.fill(0);
+    render();
+  });
+
+  // ---------- .h import/export ----------
+  function findMatchingBrace(s, openIdx){
+    let depth = 0;
+    for(let i=openIdx;i<s.length;i++){
+      if(s[i]==='{') depth++;
+      else if(s[i]==='}'){ depth--; if(depth===0) return i; }
+    }
+    return -1;
+  }
+  function extractTopLevelGroups(s){
+    const groups = [];
+    let depth = 0, start = -1;
+    for(let i=0;i<s.length;i++){
+      const c = s[i];
+      if(c==='{'){ if(depth===0) start = i+1; depth++; }
+      else if(c==='}'){ depth--; if(depth===0) groups.push(s.slice(start,i)); }
+    }
+    return groups;
+  }
+
+  document.getElementById('loadHInput').addEventListener('change', e=>{
+    const file = e.target.files[0]; if(!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => parseHFile(ev.target.result);
+    reader.readAsText(file);
+    e.target.value = '';
+  });
+
+  function parseHFile(text){
+    const eq = text.indexOf('=');
+    if(eq<0){ alert('Could not find an array initializer ("=") in this file.'); return; }
+    const openIdx = text.indexOf('{', eq);
+    if(openIdx<0){ alert('Could not find the opening brace of the array.'); return; }
+    const closeIdx = findMatchingBrace(text, openIdx);
+    if(closeIdx<0){ alert('Braces in this file are unbalanced — could not parse.'); return; }
+    const body = text.slice(openIdx+1, closeIdx);
+    const rows = extractTopLevelGroups(body);
+    if(rows.length===0){ alert('No pixel rows found in this file.'); return; }
+
+    const declMatch = text.match(/uint8_t\s+(\w+)\s*\[(\d+)\]\[(\d+)\]\[3\]/);
+    const guardMatch = text.match(/#ifndef\s+(\w+)_?H\b/i);
+
+    let newPalette = [];
+    const paletteMap = new Map();
+    let rawMode = false;
+    const newH = rows.length;
+    let newW = 0;
+    const newCells = [];
+
+    rows.forEach((rowContent, ri)=>{
+      let rowIdxs;
+      if(rowContent.includes('{')){
+        rawMode = true;
+        const pixelGroups = extractTopLevelGroups(rowContent);
+        rowIdxs = pixelGroups.map(g=>{
+          const parts = g.split(',').map(s=>parseInt(s.trim(),10)||0);
+          const hex = rgbToHex(parts[0],parts[1],parts[2]);
+          if(!paletteMap.has(hex)){
+            newPalette.push({name:'COL'+newPalette.length, hex});
+            paletteMap.set(hex, newPalette.length-1);
+          }
+          return paletteMap.get(hex);
+        });
+      } else {
+        const tokens = rowContent.split(',').map(s=>s.trim()).filter(Boolean);
+        rowIdxs = tokens.map(t=>{
+          const name = sanitizeName(t);
+          if(!paletteMap.has(name)){
+            const existing = palette.find(p=>p.name===name);
+            const hex = existing ? existing.hex : randomHex();
+            newPalette.push({name, hex});
+            paletteMap.set(name, newPalette.length-1);
+          }
+          return paletteMap.get(name);
+        });
+      }
+      if(ri===0) newW = rowIdxs.length;
+      newCells.push(...rowIdxs);
+    });
+
+    W = newW; H = newH;
+    palette = newPalette;
+    cells = newCells;
+    activeIdx = 0;
+    history = [];
+    if(declMatch) varNameInput.value = declMatch[1];
+    if(guardMatch) guardInput.value = guardMatch[1].replace(/_?H$/i,'');
+    const modeRadio = document.querySelector(`input[name=exportMode][value=${rawMode ? 'raw' : 'named'}]`);
+    if(modeRadio) modeRadio.checked = true;
+    presetSel.value = 'custom';
+    wInput.value = W; hInput.value = H;
+    render(); renderPalette(); updateDimsLabel();
+    if(!rawMode){
+      alert(`Loaded ${W}×${H}, ${palette.length} named colors.\nColors already matching names in your previous palette were reused — any brand-new names got a placeholder color, so double check the palette hex values before re-exporting.`);
+    }
+  }
+
+  document.getElementById('saveHBtn').addEventListener('click', ()=>{
+    const varName = sanitizeIdent(varNameInput.value) || 'panel_image';
+    const guardBase = sanitizeIdent(guardInput.value).toUpperCase() || 'PANEL';
+    const guard = guardBase + '_' + varName.toUpperCase() + '_H';
+    const mode = document.querySelector('input[name=exportMode]:checked').value;
+
+    const rowLines = [];
+    for(let y=0;y<H;y++){
+      const tokens = [];
+      for(let x=0;x<W;x++){
+        const p = palette[cells[idx(x,y)]];
+        if(mode==='named') tokens.push(p.name);
+        else { const [r,g,b] = hexToRgb(p.hex); tokens.push(`{${r}, ${g}, ${b}}`); }
+      }
+      rowLines.push('    {' + tokens.join(', ') + '}');
+    }
+
+    let out = '';
+    out += `//\n// Generated by HUB75 Pixel Editor\n//\n`;
+    out += `#ifndef ${guard}\n#define ${guard}\n`;
+    out += `// ${W}x${H} RGB888 Pixel Data for ${varName}\n`;
+    out += `// Total size: ${W*H*3} bytes\n`;
+    if(mode==='named'){
+      out += `// Palette used (define these as {R,G,B} macros elsewhere in your project):\n`;
+      palette.forEach(p=>{
+        const [r,g,b] = hexToRgb(p.hex);
+        out += `// #define ${p.name} {${r}, ${g}, ${b}}\n`;
+      });
+    }
+    out += `static const uint8_t ${varName}[${H}][${W}][3] = {\n`;
+    out += rowLines.join(',\n') + '\n';
+    out += `};\n#endif //${guard}\n`;
+
+    downloadText(out, varName + '.h');
+  });
+
+  // ---------- PNG import/export ----------
+  document.getElementById('loadPngInput').addEventListener('change', e=>{
+    const file = e.target.files[0]; if(!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      const img = new Image();
+      img.onload = () => importImage(img);
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  });
+
+  function resolveColorIndex(r,g,b, extend){
+    for(let i=0;i<palette.length;i++){
+      const [pr,pg,pb] = hexToRgb(palette[i].hex);
+      if(pr===r && pg===g && pb===b) return i;
+    }
+    if(extend && palette.length < 64){
+      palette.push({name:'COL'+palette.length, hex: rgbToHex(r,g,b)});
+      return palette.length-1;
+    }
+    let best = 0, bestD = Infinity;
+    for(let i=0;i<palette.length;i++){
+      const [pr,pg,pb] = hexToRgb(palette[i].hex);
+      const d = (pr-r)**2 + (pg-g)**2 + (pb-b)**2;
+      if(d < bestD){ bestD = d; best = i; }
+    }
+    return best;
+  }
+
+  function importImage(img){
+    const off = document.createElement('canvas');
+    off.width = W; off.height = H;
+    const octx = off.getContext('2d');
+    octx.imageSmoothingEnabled = false;
+    octx.drawImage(img, 0, 0, W, H);
+    const data = octx.getImageData(0,0,W,H).data;
+    const extend = extendPaletteChk.checked;
+
+    pushHistory();
+    for(let y=0;y<H;y++){
+      for(let x=0;x<W;x++){
+        const i = (y*W+x)*4;
+        const a = data[i+3];
+        const r = a < 128 ? 0 : data[i];
+        const g = a < 128 ? 0 : data[i+1];
+        const b = a < 128 ? 0 : data[i+2];
+        cells[idx(x,y)] = resolveColorIndex(r,g,b, extend);
+      }
+    }
+    render(); renderPalette();
+  }
+
+  document.getElementById('savePngBtn').addEventListener('click', ()=>{
+    const scale = clamp(parseInt(document.getElementById('pngScaleInput').value,10)||8, 1, 32);
+    const off = document.createElement('canvas');
+    off.width = W*scale; off.height = H*scale;
+    const octx = off.getContext('2d');
+    octx.imageSmoothingEnabled = false;
+    for(let y=0;y<H;y++){
+      for(let x=0;x<W;x++){
+        octx.fillStyle = palette[cells[idx(x,y)]].hex;
+        octx.fillRect(x*scale, y*scale, scale, scale);
+      }
+    }
+    off.toBlob(blob=>{
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = (sanitizeIdent(varNameInput.value)||'panel') + '.png'; a.click();
+      URL.revokeObjectURL(url);
+    });
+  });
+
+  // ---------- init ----------
+  render();
+  renderPalette();
+  updateDimsLabel();
+  computeTextBitmap();
+</script>
+</body>
+</html>

@@ -1,0 +1,85 @@
+;
+; ir_timing.pio
+;
+; Measures microseconds between consecutive rising edges on IN pin 0 (GP21).
+;
+; PIO clock is configured at 2 MHz (125 MHz sysclk / 62.5):
+;   each 2-cycle counting-loop iteration = 1 µs.
+;
+; On every rising edge the elapsed µs count is pushed to the RX FIFO.
+; "push noblock" is used so a full FIFO drops the sample rather than stalling.
+;
+; A ~4 µs systematic under-count exists (PIO pipeline between push and the
+; next mov x, ~null).  Firmware adds 4 to each raw value to compensate.
+
+.program ir_timing
+
+    ; One-time startup sync: align to the first rising edge.
+    wait 0 pin 0          ; wait until pin is LOW
+
+    wait 1 pin 0          ; wait for rising edge (LOW → HIGH)
+
+measure:
+    mov x, ~null          ; x = 0xFFFFFFFF  — start counting down
+
+high_phase:               ; ── count while pin stays HIGH ──────────────────
+    jmp pin  high_dec     ; if HIGH  → branch to decrement
+    jmp      low_phase    ; pin fell LOW → switch to low phase
+high_dec:
+    jmp x--  high_phase   ; decrement x (2 PIO cycles per iteration = 1 µs)
+
+low_phase:                ; ── count while pin stays LOW ───────────────────
+    jmp pin  got_edge     ; if HIGH again → rising edge detected
+    jmp x--  low_phase    ; decrement x (2 PIO cycles per iteration = 1 µs)
+    jmp      measure      ; x wrapped (signal absent > ~71 min) → re-sync
+
+got_edge:                 ; ── push elapsed count ──────────────────────────
+    mov isr, ~x           ; isr = 0xFFFFFFFF − x  =  elapsed µs (approx)
+    push     noblock      ; push to RX FIFO (drop if full)
+    jmp      measure      ; start timing the next interval immediately
+
+% c-sdk {
+#include "hardware/clocks.h"
+
+/**
+ * Initialise the ir_timing PIO state machine.
+ *
+ * @param pio    PIO instance (e.g. pio0)
+ * @param sm     State machine index (0-3)
+ * @param offset Program offset returned by pio_add_program()
+ * @param pin    GPIO pin number of the IR receiver input (GP21)
+ */
+static inline void ir_timing_program_init(PIO pio, uint sm,
+                                          uint offset, uint pin)
+{
+    pio_sm_config c = ir_timing_program_get_default_config(offset);
+
+    /* IN pin base: used by "wait 0/1 pin 0" */
+    sm_config_set_in_pins(&c, pin);
+
+    /* JMP pin: used by "jmp pin" instructions */
+    sm_config_set_jmp_pin(&c, pin);
+
+    /* Connect GPIO to this PIO and set it as an input */
+    pio_gpio_init(pio, pin);
+    pio_sm_set_consecutive_pindirs(pio, sm, pin, 1, false);
+
+    /*
+     * Clock divider: target 2 MHz so that each 2-cycle loop iteration
+     * equals exactly 1 µs.
+     *   divider = sys_clk_hz / 2_000_000
+     * For 125 MHz: divider = 62.5  (integer=62, frac=128 out of 256)
+     */
+    float div = (float)clock_get_hz(clk_sys) / 2000000.0f;
+    sm_config_set_clkdiv(&c, div);
+
+    /* IN shift: not used for data, but set to known state */
+    sm_config_set_in_shift(&c, false, false, 32);
+
+    /* Join TX FIFO into RX FIFO to increase capacity to 8 entries */
+    sm_config_set_fifo_join(&c, PIO_FIFO_JOIN_RX);
+
+    pio_sm_init(pio, sm, offset, &c);
+    pio_sm_set_enabled(pio, sm, true);
+}
+%}
