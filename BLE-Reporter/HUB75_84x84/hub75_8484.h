@@ -50,12 +50,20 @@ inline void showlogo()
     //         };
     //     }
     // }
-    dmd.set_font_8x8(false);
-    dmd.draw_text(8,11,"Brisbane RC", GREEN,1);
+    //dmd.set_font_8x8(false);
+    // dmd.draw_text(8,11,"Brisbane RC", GREEN,1);
+    // dmd.set_font_8x8(true);
+    // dmd.draw_text(20,30,"Micro", WHITE,1);
+    // dmd.draw_text(20,45,"Buggy", WHITE,1);
+    // dmd.draw_text(17,60,"Racing", RED,1);
+
     dmd.set_font_8x8(true);
-    dmd.draw_text(20,30,"Micro", WHITE,1);
-    dmd.draw_text(20,45,"Buggy", WHITE,1);
+    dmd.draw_text(8,11,"Brisbane", GREEN,1);
+
+    dmd.draw_text(20,30,"MINI-Z", WHITE,1);
+
     dmd.draw_text(17,60,"Racing", RED,1);
+
     logoOn = true;
 }
 

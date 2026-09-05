@@ -5,11 +5,7 @@
 #ifndef PICODMD_TASSIE_H
 #define PICODMD_TASSIE_H
 
-#define IR_RECEIVER_PIN   21
-#define ACTIVELED_PIN     20
 
-// #define IR_RECEIVER_PIN   8
-// #define ACTIVELED_PIN     9
 
 #include "hub75.h"
 #include "tassielogo.h"

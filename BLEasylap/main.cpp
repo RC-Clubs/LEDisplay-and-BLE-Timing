@@ -28,8 +28,9 @@
 //
 
 
-#define IR_RECEIVER_PIN   8
-#define ACTIVELED_PIN     9
+#define IR_RECEIVER_PIN   11
+#define ACTIVELED_PIN     10
+#define POWER33_PIN     9
 
 #include "pico/stdlib.h"
 #include "pico/time.h"
@@ -46,7 +47,6 @@
 #include "hardware/sync.h"
 #include "pico/multicore.h"
 
-static void formatLapTime(uint32_t ms, char* buf, size_t bufsz);
 
 // ---------------------------------------------------------------------------
 // BTstack software timers
@@ -354,7 +354,7 @@ static void processPacket() {
 
     //if (dataBytes[2] == 0xFF) return;
 
-   printf("[IR] RAW data %x %x %x %x \n",  dataBytes[0], dataBytes[1], dataBytes[2], dataBytes[3]);
+   //printf("[IR] RAW data %x %x %x %x \n",  dataBytes[0], dataBytes[1], dataBytes[2], dataBytes[3]);
 
     uint8_t crc = getCRC8(dataBytes, 3);
 
@@ -373,7 +373,7 @@ static void processPacket() {
     uint32_t now_ms = to_ms_since_boot(get_absolute_time());
     if (transponderID > 1000000) return;
     if (transponderID < 9999) return;
-    printf("[IR] RAW Transponder %d at %lu ms\n", (unsigned)transponderID, (unsigned long)now_ms);
+    //printf("[IR] RAW Transponder %d at %lu ms\n", (unsigned)transponderID, (unsigned long)now_ms);
     if (!debounceCheck(transponderID)) return;
 
    // uint32_t now_ms = to_ms_since_boot(get_absolute_time());
@@ -399,19 +399,6 @@ static void processPacket() {
     gpio_put(ACTIVELED_PIN, 0);
     msLedTime = now_ms;
 }
-
-// Format milliseconds as "SS.mm" (seconds + hundredths)
-static void formatLapTime(uint32_t ms, char* buf, size_t bufsz) {
-    uint32_t secs  = ms / 1000;
-    uint32_t cents = (ms % 1000) / 10;
-    snprintf(buf, bufsz, "%lu.%02lu", (unsigned long)secs, (unsigned long)cents);
-}
-
-
-
-
-
-
 
 
 static void scan_timer_handler(btstack_timer_source_t* ts) {
@@ -466,9 +453,9 @@ int main() {
     printf("[BLEASYLAP] Initialising...\n");
 
 
-    gpio_init(22);
-    gpio_set_dir(22, GPIO_OUT);
-    gpio_put(22, 1);
+    gpio_init(POWER33_PIN);
+    gpio_set_dir(POWER33_PIN, GPIO_OUT);
+    gpio_put(POWER33_PIN, 0);
 
     // Active LED (HIGH = idle/on, LOW = hit flash)
     gpio_init(ACTIVELED_PIN);
@@ -486,8 +473,7 @@ int main() {
     ble_server.init();
     //btstack_run_loop_set_timer_handler(&s_cmd_timer, cmd_timer_handler);
 
-    // Start Core 1 for IR timing and decoding
-    multicore_launch_core1(core1_entry);
+
 
     btstack_run_loop_set_timer_handler(&s_scan_timer, scan_timer_handler);
     btstack_run_loop_set_timer(&s_scan_timer, 2);
@@ -500,6 +486,12 @@ int main() {
     btstack_run_loop_add_timer(&s_heartbeat_timer);
 
     printf("[BLEASYLAP] Running - advertising as \"BLEasylap\"\n");
+
+    sleep_ms(500);
+    // Start Core 1 for IR timing and decoding
+    multicore_launch_core1(core1_entry);
+
+    sleep_ms(500);
 
     // Blocks forever, dispatching BLE and timer events
     btstack_run_loop_execute();
