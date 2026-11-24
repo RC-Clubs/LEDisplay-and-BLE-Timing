@@ -36,6 +36,7 @@
 #include "btstack.h"
 
 #include "ble_server.h"
+#include "ble_security.h"
 #include <cstdio>
 #include <cstring>
 #include <cstdlib>  // snprintf via stdio
@@ -79,6 +80,17 @@ static btstack_timer_source_t s_cmd_timer;
 
 
 
+static void show_pairing_passkey(uint32_t passkey) {
+    char buf[16];
+    snprintf(buf, sizeof(buf), "PAIR\n%06lu", (unsigned long)passkey);
+    dmd.clear();
+    dmd.drawFullWidth(buf, BLUE, 2, false);
+}
+
+static void end_pairing_display() {
+    showlogo();
+}
+
 void core1_entry() {
     while (true) {
 
@@ -105,6 +117,7 @@ int main() {
     // BLE
     ble_server.setCommandCallback(&on_ble_command);
     ble_server.init();
+    ble_security_init(&show_pairing_passkey, &end_pairing_display);
     btstack_run_loop_set_timer_handler(&s_cmd_timer, cmd_timer_handler);
 
     // DMD

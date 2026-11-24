@@ -7,8 +7,11 @@
 // Notification packets sent by peripheral:
 //   [0x01, ms3, ms2, ms1, ms0, v_int, v_dec]          -- heartbeat (7 bytes)
 //   [0x02, ms3, ms2, ms1, ms0, id2,   id1,  id0]      -- transponder hit (8 bytes)
+//
+// Writes (to the value and its CCC) need an authenticated LE Secure
+// Connections link with a 16-byte key, i.e. the paired race controller.
 
 PRIMARY_SERVICE, ace1c514-1b38-4468-bf83-81b4c617616f
 
-CHARACTERISTIC, f1d67891-e38c-41cf-8b37-1de0e527d3de, DYNAMIC | READ | WRITE | NOTIFY,
+CHARACTERISTIC, f1d67891-e38c-41cf-8b37-1de0e527d3de, DYNAMIC | READ | WRITE | NOTIFY | READ_ANYBODY | WRITE_AUTHENTICATED_SC | ENCRYPTION_KEY_SIZE_16,
 CLIENT_CHARACTERISTIC_CONFIGURATION, DYNAMIC,

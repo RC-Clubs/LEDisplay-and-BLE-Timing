@@ -26,6 +26,8 @@
 
 // SM (Security Manager)
 #define MAX_NR_SM_LOOKUP_ENTRIES      3
+#define ENABLE_LE_SECURE_CONNECTIONS
+#define ENABLE_MICRO_ECC_P256
 
 // ATT DB static allocation (required by att_db_util.c; use HAVE_MALLOC instead to switch to dynamic)
 #define MAX_ATT_DB_SIZE               512

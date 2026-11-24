@@ -38,6 +38,11 @@ public:
     // True when a central is currently connected.
     bool isConnected() const;
 
+    // True when con_handle is the bonded race controller: an encrypted
+    // (16-byte key), MITM-authenticated LE Secure Connections link to the
+    // central stored in the bonding database. Only that link may write.
+    bool isRaceController(uint16_t con_handle) const;
+
     // Called by the ATT write callback — do not use directly.
     void handleWrite(const uint8_t* data, uint16_t len);
 
