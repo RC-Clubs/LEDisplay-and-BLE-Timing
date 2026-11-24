@@ -202,10 +202,14 @@ static void resetDecoder(bool output) {
 // in µs with no CPU involvement, eliminating ISR jitter.
 // ---------------------------------------------------------------------------
 
-static bool parityCheck()
+#define PACKET_BITS 32
+
+// Even parity over bits[end-8 .. end-1]; `end` must be a byte boundary in 8..32.
+static bool parityCheck(int end)
 {
+    if (end < 8 || end > PACKET_BITS) return false;
     int ones = 0;
-    for (int b = bitPos - 8; b < bitPos; b++)
+    for (int b = end - 8; b < end; b++)
         if (!bits[b]) ones++;
     return !(ones & 1);
 }
@@ -218,15 +222,23 @@ static void decodeIR(uint32_t duration)
 {
     duration = roundToNearest5Int(duration);
 
-    if (state == RECEIVING_BITS && duration > 110 && bitPos > 25 && bitPos < 32 )
+    // Work on one local copy of the index so every bits[] access below is
+    // checked against the same value; 0..PACKET_BITS is the only valid range.
+    int pos = bitPos;
+    if (state == RECEIVING_BITS && (pos < 0 || pos > PACKET_BITS)) {
+        resetDecoder(false);
+        return;
+    }
+
+    if (state == RECEIVING_BITS && duration > 110 && pos > 25 && pos < PACKET_BITS )
     {
-        uint8_t obitPos = bitPos;
-        for (int i = bitPos ; i <= 32; i++)
+        uint8_t obitPos = pos;
+        for (int i = pos ; i <= PACKET_BITS; i++)
          bits[i] = false;
 
-        bitPos=32;
-        const bool parityOk = parityCheck();
-        if (parityOk != bits[bitPos]) {
+        bitPos = PACKET_BITS;
+        const bool parityOk = parityCheck(PACKET_BITS);
+        if (parityOk != bits[PACKET_BITS]) {
             //printf("[IR] Parity error3 at bit %d o%d\n", bitPos, obitPos);
             resetDecoder(0);
             return;
@@ -243,10 +255,10 @@ static void decodeIR(uint32_t duration)
 
 
 
-    if (bitPos >= 32 || state == PROCESS_PACKET) {
+    if (pos >= PACKET_BITS || state == PROCESS_PACKET) {
         if (state == RECEIVING_BITS)
         {
-            bitPos=32;
+            bitPos = PACKET_BITS;
             // const bool parityOk = parityCheck();
             // if (parityOk == bits[bitPos]) {
             //     printf("[IR] Parity error4 \n");
@@ -284,41 +296,49 @@ static void decodeIR(uint32_t duration)
 
 
     while (duration > 0) {
-        if (bitPos >= 32) {
+        if (pos < 0 || pos >= PACKET_BITS) {
             //state = PROCESS_PACKET;
-            return;
+            break;
         }
         if (duration > 15) {
-            bits[bitPos++] = false;
+            bits[pos++] = false;
             duration -= 10;
         } else if (duration == 15) {
-            if (bitPos == 8 || bitPos == 16 || bitPos == 24 || bitPos == 32) {
+            // A 15 us mark retracts the previous bit; with nothing stored it
+            // is not a valid packet, so start over.
+            if (pos == 0) {
+                resetDecoder(false);
+                return;
+            }
+            if (pos == 8 || pos == 16 || pos == 24 || pos == 32) {
                 // int ones = 0;
                 // for (int b = bitPos - 8; b < bitPos; b++)
                 //     if (!bits[b]) ones++;
-                const bool parityOk = parityCheck();
-                if (parityOk == bits[bitPos]) {
+                const bool parityOk = parityCheck(pos);
+                if (parityOk == bits[pos]) {
                     //printf("[IR] Parity error2 at bit %d\n", bitPos);
                     resetDecoder(false);
                     return;
                 }
-                if (bitPos == 32)
+                if (pos == 32)
                 {
                     //printf("[IR] PROCESS_PACKET1\n");
+                    bitPos = pos;
                     state = PROCESS_PACKET;
                     return;
                 }
             }
-            bitPos--;
+            pos--;
             duration = 0;
         } else {
-            bits[bitPos++] = true;
+            bits[pos++] = true;
             duration = 0;
         }
 
 
     }
 
+    bitPos = pos;
 }
 
 void core1_entry() {
