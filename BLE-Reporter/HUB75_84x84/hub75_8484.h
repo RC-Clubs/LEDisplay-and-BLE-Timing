@@ -170,8 +170,13 @@ static void on_ble_command(const uint8_t* data, uint16_t len) {
         if (len >= 5) {
             uint32_t ms = ((uint32_t)data[1] << 24) | ((uint32_t)data[2] << 16)
                         | ((uint32_t)data[3] <<  8) |  (uint32_t)data[4];
+            // Optional name follows the time; it may be absent or shorter than
+            // the buffer, and is not guaranteed to be zero-terminated.
             char name[8];
-            for(int i=0;i<8;i++) name[i] = (char)data[5+i];
+            uint16_t name_len = len - 5;
+            if (name_len > sizeof(name) - 1) name_len = sizeof(name) - 1;
+            memcpy(name, data + 5, name_len);
+            name[name_len] = '\0';
 
             char buf[14];
             uint32_t secs  = ms / 1000;
