@@ -70,18 +70,30 @@ static uint16_t att_read_cb(hci_con_handle_t  /*con_handle*/,
     return 0;
 }
 
-static int att_write_cb(hci_con_handle_t  /*con_handle*/,
+static int att_write_cb(hci_con_handle_t  con_handle,
                         uint16_t          att_handle,
-                        uint16_t          /*transaction_mode*/,
+                        uint16_t          transaction_mode,
                         uint16_t          /*offset*/,
                         uint8_t*          buffer,
                         uint16_t          buffer_size)
 {
+    if (att_handle != EL_VALUE_HANDLE && att_handle != EL_CCC_HANDLE) return 0;
+
+    if (!ble_server.isRaceController(con_handle)) {
+        return ATT_ERROR_INSUFFICIENT_AUTHENTICATION;
+    }
+
+    // Commands are short enough for a single Write Request; queued (prepared)
+    // writes would otherwise run each fragment as a separate command.
+    if (transaction_mode != ATT_TRANSACTION_MODE_NONE) {
+        return ATT_ERROR_REQUEST_NOT_SUPPORTED;
+    }
+
     if (att_handle == EL_VALUE_HANDLE) {
         ble_server.handleWrite(buffer, buffer_size);
         return 0;
     }
-    if (att_handle == EL_CCC_HANDLE) {
+    if (buffer_size >= 2) {
         s_ccc = little_endian_read_16(buffer, 0);
         printf("[BLE] Notifications %s\n", s_ccc ? "enabled" : "disabled");
     }
@@ -157,8 +169,12 @@ void BLEServer::init() {
     l2cap_init();
 
     sm_init();
-    sm_set_io_capabilities(IO_CAPABILITY_NO_INPUT_NO_OUTPUT);
-    sm_set_authentication_requirements(0);
+    // Passkey pairing: the board shows the code on the LED matrix and the
+    // race controller types it in (see ble_security.cpp).
+    sm_set_io_capabilities(IO_CAPABILITY_DISPLAY_ONLY);
+    sm_set_authentication_requirements(SM_AUTHREQ_BONDING |
+                                       SM_AUTHREQ_MITM_PROTECTION |
+                                       SM_AUTHREQ_SECURE_CONNECTION);
 
     att_server_init(profile_data, att_read_cb, att_write_cb);
 
@@ -172,12 +188,21 @@ bool BLEServer::isConnected() const {
     return s_con_handle != HCI_CON_HANDLE_INVALID;
 }
 
+bool BLEServer::isRaceController(uint16_t con_handle) const {
+    hci_con_handle_t handle = con_handle;
+    return gap_encryption_key_size(handle) >= 16 &&
+           gap_authenticated(handle) &&
+           gap_secure_connection(handle) &&
+           gap_bonded(handle);
+}
+
 void BLEServer::handleWrite(const uint8_t* data, uint16_t len) {
     if (_on_command) _on_command(data, len);
 }
 
 void BLEServer::sendNotification(const uint8_t* data, uint16_t len) {
     if (s_con_handle == HCI_CON_HANDLE_INVALID) return;
+    if (!isRaceController(s_con_handle)) return;
     if (!(s_ccc & GATT_CLIENT_CHARACTERISTICS_CONFIGURATION_NOTIFICATION)) return;
 
     att_server_notify(s_con_handle, EL_VALUE_HANDLE, data, len);

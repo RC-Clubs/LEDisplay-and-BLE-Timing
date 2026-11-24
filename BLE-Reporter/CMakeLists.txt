@@ -21,6 +21,7 @@ add_executable(BLEReporter
         font.cpp
         HUB75_84x84/hub75.cpp
         ble_server.cpp
+        ble_security.cpp
 )
 
 

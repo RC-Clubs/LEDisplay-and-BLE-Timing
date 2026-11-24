@@ -8,6 +8,21 @@ The BLE Reporter system is a timing system that communicates over Bluetooth Low 
 - **Service UUID:** `ace1c514-1b38-4468-bf83-81b4c617616f` (Human Interface Device)
 - **Characteristic UUID:** `f1d67891-e38c-41cf-8b37-1de0e527d3de` (Report)
 
+### Pairing
+
+Writes are accepted only from the bonded race controller over an encrypted,
+authenticated LE Secure Connections link. Other centrals get an
+"Insufficient Authentication" error and are disconnected after a few seconds.
+
+- A controller can pair only during the first two minutes after the board is
+  powered on. Pairing attempts after that are refused.
+- When pairing starts, the board shows `PAIR` and a 6-digit passkey. Enter it
+  on the controller (the controller's OS needs keyboard input, e.g.
+  KeyboardOnly or KeyboardDisplay).
+- A successful pairing replaces any earlier bond, so only the most recently
+  paired controller can drive the board. To pair a different controller,
+  power-cycle the board and pair within the window.
+
 
 ### Outgoing Data (Commands)
 
