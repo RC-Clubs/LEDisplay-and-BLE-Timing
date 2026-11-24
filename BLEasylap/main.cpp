@@ -93,15 +93,22 @@ static volatile DecoderState state = IDLE;
 // Debounce table — suppresses repeat detections of the same transponder
 // ---------------------------------------------------------------------------
 #define DEBOUNCE_MS       2000
-#define MAX_TRANSPONDERS  16
+#define MAX_TRANSPONDERS  16      // largest field expected to cross together
 #define EMPTY_ID          0xFFFFFFFFu
+
+// scan_timer_handler() processes at most one packet per tick and its ticks fall
+// in distinct milliseconds, so fewer than DEBOUNCE_MS ids can be inside their
+// window when a new one arrives. With this many slots a new id always finds a
+// free slot, and a car that is still being confirmed never has to make room.
+#define DEBOUNCE_SLOTS    DEBOUNCE_MS
+static_assert(DEBOUNCE_SLOTS >= MAX_TRANSPONDERS, "debounce table smaller than field");
 
 struct TransponderRecord {
     uint32_t id;
     uint32_t lastSeenMs;
     uint8_t count;
 };
-static TransponderRecord transponders[MAX_TRANSPONDERS];
+static TransponderRecord transponders[DEBOUNCE_SLOTS];
 
 // Active-LED auto-off: non-zero means turn LED off after 100 ms
 static volatile uint32_t msLedTime = 0;
@@ -129,54 +136,40 @@ static uint8_t getCRC8(const uint8_t* data, uint8_t len) {
 }
 
 static void debounceInit() {
-    for (int i = 0; i < MAX_TRANSPONDERS; i++) {
+    for (int i = 0; i < DEBOUNCE_SLOTS; i++) {
         transponders[i].id         = EMPTY_ID;
         transponders[i].lastSeenMs = 0;
+        transponders[i].count      = 0;
     }
 }
 
 static bool debounceCheck(uint32_t id) {
     uint32_t now = to_ms_since_boot(get_absolute_time());
-    int freeSlot   = -1;
-    int oldestSlot =  0;
-    uint32_t oldestAge = 0;
+    int freeSlot = -1;
 
-    for (int i = 0; i < MAX_TRANSPONDERS; i++) {
-        uint32_t age = now - transponders[i].lastSeenMs;
+    for (int i = 0; i < DEBOUNCE_SLOTS; i++) {
+        TransponderRecord& rec = transponders[i];
 
-        if ( age >= DEBOUNCE_MS)
+        if (now - rec.lastSeenMs >= DEBOUNCE_MS)
         {
-            transponders[i].id = EMPTY_ID;
+            rec.id = EMPTY_ID;
         }
 
-        if (transponders[i].id == id) {
-            if (transponders[i].count == 2 ) {
-                // transponders[i].lastSeenMs = now;
-                // transponders[i].count=0;
-                transponders[i].count++;
-                return true;
-            }
-            if (transponders[i].count < 2 )
-            {
-                transponders[i].count++;
-            }
-            return false;
+        if (rec.id == id) {
+            rec.lastSeenMs = now;
+            if (rec.count >= 3) return false;
+            return ++rec.count == 3;
         }
 
-        if (transponders[i].id == EMPTY_ID ) {
-            if (freeSlot < 0) freeSlot = i;
-        }
-        if (age > oldestAge) {
-            oldestAge = age;
-            oldestSlot = i;
-        }
+        if (rec.id == EMPTY_ID && freeSlot < 0) freeSlot = i;
     }
 
-    // New ID or ID that was evicted/expired
-    int slot = (freeSlot >= 0) ? freeSlot : oldestSlot;
-    transponders[slot].id          = id;
-    transponders[slot].lastSeenMs  = now;
-    transponders[slot].count=1;
+    // Never overwrite a slot that is still inside its window.
+    if (freeSlot < 0) return false;
+
+    transponders[freeSlot].id         = id;
+    transponders[freeSlot].lastSeenMs = now;
+    transponders[freeSlot].count      = 1;
     return false;
 }
 
